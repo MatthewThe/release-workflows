@@ -11,12 +11,22 @@ on:
       PAT:
         description: PAT used to create the release, so the tag push triggers publish_release
         required: true
+    outputs:
+      version:
+        description: The released version, e.g. 0.8.0; empty if nothing was released
+        value: ${{ jobs.release.outputs.version }}
+      tag:
+        description: The release tag, e.g. rel-0-08-0; empty if nothing was released
+        value: ${{ jobs.release.outputs.tag }}
 
 jobs:
   release:
     runs-on: ubuntu-latest
     # github context is the caller's, so this checks the caller's commit message
     if: contains(github.event.head_commit.message, 'Ready for v')
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,9 +41,13 @@ jobs:
           fi
 
       - name: Generate tag name
+        id: tag
         # 0.8.0 -> rel-0-08-0, 1.05 -> rel-1-05, 1.05.1 -> rel-1-05-1
         run: |
-          echo "TAG_NAME=$(echo "$VERSION" | awk -F. '{printf "rel-%d-%02d", $1, $2; if (NF > 2) printf "-%d", $3}')" >> $GITHUB_ENV
+          TAG_NAME=$(echo "$VERSION" | awk -F. '{printf "rel-%d-%02d", $1, $2; if (NF > 2) printf "-%d", $3}')
+          echo "TAG_NAME=$TAG_NAME" >> $GITHUB_ENV
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
 
       - name: Extract release notes from CHANGELOG
         run: |

@@ -20,6 +20,8 @@ jobs:
       PAT: ${{ secrets.PAT }}  # not GITHUB_TOKEN, so the tag push triggers other workflows
 ```
 
+Outputs: `version` (e.g. `0.8.0`) and `tag` (e.g. `rel-0-08-0`), for jobs that run after the release (`needs: release`); those jobs are skipped when nothing was released.
+
 ### Setting up the PAT secret
 
 The release has to be created with a personal access token (PAT): a tag pushed with the default `GITHUB_TOKEN` does not start other workflows, such as the one that publishes on `rel-*` tags.
