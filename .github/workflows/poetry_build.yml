@@ -1,0 +1,38 @@
+name: Poetry build
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: '3.9'
+      poetry-version:
+        type: string
+        default: '1.8.3'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - uses: abatilo/actions-poetry@v3
+        with:
+          poetry-version: ${{ inputs.poetry-version }}
+      - name: Build package
+        run: poetry build
+      - name: Upload wheel to GitHub release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: dist/*.whl
+          tag: ${{ github.ref }}
+          overwrite: false
+          file_glob: true
+      - name: Upload dist for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

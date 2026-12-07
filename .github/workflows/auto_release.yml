@@ -1,0 +1,56 @@
+name: Auto Release
+
+on:
+  workflow_call:
+    inputs:
+      changelog:
+        description: Changelog file with a "vX.Y[.Z]" line above each release's notes
+        type: string
+        default: CHANGELOG
+    secrets:
+      PAT:
+        description: PAT used to create the release, so the tag push triggers publish_release
+        required: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # github context is the caller's, so this checks the caller's commit message
+    if: contains(github.event.head_commit.message, 'Ready for v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version from commit message
+        run: |
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          if [[ "$COMMIT_MSG" =~ Ready\ for\ v([0-9]+\.[0-9]+(\.[0-9]+)?) ]]; then
+            echo "VERSION=${BASH_REMATCH[1]}" >> $GITHUB_ENV
+          else
+            echo "No version match found."
+            exit 1
+          fi
+
+      - name: Generate tag name
+        # 0.8.0 -> rel-0-08-0, 1.05 -> rel-1-05, 1.05.1 -> rel-1-05-1
+        run: |
+          echo "TAG_NAME=$(echo "$VERSION" | awk -F. '{printf "rel-%d-%02d", $1, $2; if (NF > 2) printf "-%d", $3}')" >> $GITHUB_ENV
+
+      - name: Extract release notes from CHANGELOG
+        run: |
+          VERSION="v${VERSION}"
+          NOTES=$(awk "/^$VERSION\$/,/^\$/" "${{ inputs.changelog }}" | sed '$d')
+          if [[ -z "$NOTES" ]]; then
+            echo "No release notes found for $VERSION"
+            exit 1
+          fi
+          echo "RELEASE_NOTES<<EOF" >> $GITHUB_ENV
+          echo "$NOTES" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: v${{ env.VERSION }}
+          body: ${{ env.RELEASE_NOTES }}
+          token: ${{ secrets.PAT }}
