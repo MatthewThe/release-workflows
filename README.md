@@ -60,8 +60,8 @@ jobs:
     permissions:
       contents: write
     # with:
-    #   python-version: '3.9'
-    #   poetry-version: '1.8.3'
+    #   python-version: '3.11'
+    #   poetry-version: '2.5.3'
 
   publish:
     runs-on: ubuntu-latest
